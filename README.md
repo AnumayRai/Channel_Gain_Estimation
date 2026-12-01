@@ -55,9 +55,7 @@ Channel_Gain_Estimation/
 ├── docs/
 │   ├── Project_Report.pdf                     the report (IEEE format)
 │   ├── report_source/                         its LaTeX source, bibliography and figures
-│   ├── Shared_Code_Conventions.pdf            agreed parameters, conventions, assumptions and sources
-│   ├── Derivations_and_Proofs.pdf             proofs of the mathematical claims used by the code
-│   └── Project_Proposal.pdf                   the original plan
+│   └── Shared_Code_Conventions.pdf            agreed parameters, conventions, assumptions and sources
 └── commands/                                  scripts to run all tests and experiments
 ```
 
