@@ -1,0 +1,5 @@
+# Part 1 (frequency correlation, SISO). Tested with Python 3.14.6 on Windows 11.
+numpy        # tested 2.5.4
+scipy        # tested 1.18.1 (non-negative least squares in the R_f learner)
+matplotlib   # tested 3.11.2 (plots)
+pytest       # tested 9.2.0 (only for the tests)

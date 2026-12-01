@@ -1,0 +1,116 @@
+{
+  "experiment": "exp_mimo_complexity",
+  "version": "conventions v1.4",
+  "numpy_version": "2.5.4",
+  "machine": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 165 Stepping 2, GenuineIntel",
+    "python": "3.14.6"
+  },
+  "config": {
+    "K": 64,
+    "L": 4,
+    "D": 4,
+    "rho": 0.7,
+    "snr_db": 10.0,
+    "n_test": 200
+  },
+  "seeds": {
+    "test_channels": 0,
+    "noise": 2000
+  },
+  "repeats": {
+    "1": 7,
+    "2": 7,
+    "4": 5,
+    "8": 3
+  },
+  "timing": "median wall-clock of repeated runs; includes building the covariance and A",
+  "memory": "tracemalloc peak of Python/NumPy allocations during one run",
+  "results": [
+    {
+      "array": "1x1",
+      "N": 1,
+      "unknowns": 64,
+      "observations": 16,
+      "full_time_s": 0.0006382999999914318,
+      "kron_time_s": 0.0006013000020175241,
+      "speedup": 1.0615333408444416,
+      "full_peak_MB": 0.35188,
+      "kron_peak_MB": 0.583872,
+      "memory_ratio": 0.602666337827469,
+      "max_rel_diff": 4.452718240438099e-15,
+      "nmse_full_db": -15.838796001086003,
+      "nmse_kron_db": -15.838796001086004,
+      "full_system_size": 16,
+      "full_cov_size": 64,
+      "kron_eig_sizes": [
+        16,
+        1
+      ]
+    },
+    {
+      "array": "2x2",
+      "N": 4,
+      "unknowns": 256,
+      "observations": 64,
+      "full_time_s": 0.002568200001405785,
+      "kron_time_s": 0.0016598999973211903,
+      "speedup": 1.5472016419967731,
+      "full_peak_MB": 2.53312,
+      "kron_peak_MB": 2.120496,
+      "memory_ratio": 1.1945884359131071,
+      "max_rel_diff": 6.493813019016538e-15,
+      "nmse_full_db": -16.64153425888572,
+      "nmse_kron_db": -16.641534258885716,
+      "full_system_size": 64,
+      "full_cov_size": 256,
+      "kron_eig_sizes": [
+        16,
+        4
+      ]
+    },
+    {
+      "array": "4x4",
+      "N": 16,
+      "unknowns": 1024,
+      "observations": 256,
+      "full_time_s": 0.057069300000875955,
+      "kron_time_s": 0.005350800001906464,
+      "speedup": 10.665564024172543,
+      "full_peak_MB": 28.313248,
+      "kron_peak_MB": 8.272272,
+      "memory_ratio": 3.422668887096556,
+      "max_rel_diff": 1.6952792497400973e-14,
+      "nmse_full_db": -16.859560950597768,
+      "nmse_kron_db": -16.85956095059777,
+      "full_system_size": 256,
+      "full_cov_size": 1024,
+      "kron_eig_sizes": [
+        16,
+        16
+      ]
+    },
+    {
+      "array": "8x8",
+      "N": 64,
+      "unknowns": 4096,
+      "observations": 1024,
+      "full_time_s": 1.6094340999989072,
+      "kron_time_s": 0.06552190000002156,
+      "speedup": 24.563300209523497,
+      "full_peak_MB": 452.986528,
+      "kron_peak_MB": 32.971536,
+      "memory_ratio": 13.738714750808091,
+      "max_rel_diff": 4.6046885327200346e-14,
+      "nmse_full_db": -17.031463301061546,
+      "nmse_kron_db": -17.031463301061546,
+      "full_system_size": 1024,
+      "full_cov_size": 4096,
+      "kron_eig_sizes": [
+        16,
+        64
+      ]
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+# Paper reproductions. Tested with Python 3.14.6 on Windows 11.
+numpy        # tested 2.5.4
+scipy        # tested 1.18.1
+matplotlib   # tested 3.11.2
+Pillow       # cropping the paper figures (Morelli & Mengali)
+# Also needs: pdftoppm (Poppler) for Morelli & Mengali, and the shared core ../../code/Part2_Spatial_Correlation_MIMO/main_work

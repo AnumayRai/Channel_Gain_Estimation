@@ -1,0 +1,592 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage{cite}
+\usepackage{placeins}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figs/}}
+\newcommand{\Rf}{\mathbf{R}_f}
+\newcommand{\Rt}{\mathbf{R}_t}
+\newcommand{\Rr}{\mathbf{R}_r}
+\newcommand{\Rh}{\mathbf{R}_h}
+
+\begin{document}
+
+\title{Bayesian Estimation for Pilot-Based Channel Estimation in OFDM Systems: Learning the Frequency--Spatial Covariance for MIMO-OFDM}
+
+\author{\IEEEauthorblockN{Diddigi Srivatsa}
+\IEEEauthorblockA{Roll No. 2025122009\\
+IIIT Hyderabad, India\\
+diddigi.srivatsa@research.iiit.ac.in}
+\and
+\IEEEauthorblockN{Anumay Rai}
+\IEEEauthorblockA{Roll No. 2025122013\\
+IIIT Hyderabad, India\\
+anumay.rai@research.iiit.ac.in}
+\and
+\IEEEauthorblockN{Karedla Venkata Satya Prakash}
+\IEEEauthorblockA{Roll No. 2025122006\\
+IIIT Hyderabad, India\\
+prakash.karedla@research.iiit.ac.in}}
+
+\maketitle
+
+\begin{abstract}
+Pilot-based channel estimation in OFDM can be treated as Bayesian estimation: the linear minimum mean-square-error
+(LMMSE) estimator is the MMSE estimator for a Gaussian channel prior, and it exploits the correlation of the channel gains
+across subcarriers and antennas through the prior covariance. A receiver, however, does not know this covariance. We study whether it can be learned from training data, an empirical-Bayes approach, and used to estimate MIMO-OFDM channel
+gains accurately with few pilots. The work has three parts: frequency correlation and pilot design in SISO-OFDM, spatial correlation in
+MIMO-OFDM with a Kronecker-structured covariance, and covariance learning from noisy pilots. Every simulation is checked
+against an exact error formula, and the shared code is validated by reproducing published figures from four papers.
+LMMSE improves on least squares with interpolation by 6--11~dB; spatial correlation adds up to 1.3~dB at 10~dB SNR
+($\rho=0.9$) and more when pilots are sparse; a structured covariance learned from 50 noisy training blocks comes within
+0.03~dB of the oracle, whereas an unstructured sample covariance needs far more data, and a mismatched covariance can be
+worse than none.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Bayesian estimation, empirical Bayes, OFDM, MIMO, channel estimation, LMMSE, covariance learning, Kronecker model, pilot spacing.
+\end{IEEEkeywords}
+
+\section{Introduction}
+In pilot-aided OFDM the receiver observes known pilot symbols on a few subcarriers and must estimate the channel gain on
+every subcarrier. Least squares (LS) with interpolation needs no statistics but keeps all the noise; LMMSE combines the
+pilots with the channel covariance and suppresses noise far better~\cite{savaux2017,morelli2001}. In Bayesian terms, LS
+uses no prior, LMMSE is the linear Bayesian (MMSE) estimator for a Gaussian prior whose covariance carries the channel's
+correlation~\cite{kay1993}, and the oracle LMMSE is Bayesian estimation with a perfectly known prior. Its practical weakness
+is that the prior covariance is unknown~\cite{savaux2017}; learning it from training data makes the estimator empirical
+Bayes. In MIMO-OFDM the gains are also correlated across antennas, and the
+covariance grows with the number of subcarriers and antenna pairs.
+
+\emph{Project question:} can a receiver learn the frequency--spatial covariance of a MIMO-OFDM channel from training data
+and use it in LMMSE to estimate channel gains accurately with fewer pilots? We answer it in three connected parts
+(Section~\ref{sec:results}): frequency correlation and pilot spacing (Part~1), spatial correlation and the MIMO channel model
+(Part~2), and covariance learning (Part~3), all on one shared code base with one set of agreed conventions. The code is
+validated against four published papers (Section~\ref{sec:repro}); Section~\ref{sec:novelty} states what is our own and what
+comes from the literature, and Section~\ref{sec:team} gives the contribution of each member. The code is available at
+\url{https://github.com/AnumayRai/Channel_Gain_Estimation}.
+
+\section{Related Work}
+Savaux and Lou\"et~\cite{savaux2017} review LMMSE estimation for OFDM, its need for second-order statistics, complexity
+reduction, comb pilots and the Kronecker MIMO covariance with its mismatch analysis. Morelli and Mengali~\cite{morelli2001}
+compare ML and MMSE pilot-aided estimators with interpolation-based ones. Auer and Karipidis~\cite{auer2005} separate
+smoothing from interpolation and discuss band-edge effects. Mei et al.~\cite{mei2021} let the receiver select the channel
+correlation function from candidates, including the robust uniform-profile design. Yang et al.~\cite{yang2001} link
+multipath delays to the frequency response through a parametric model. Werner and Jansson~\cite{werner2009} estimate
+Kronecker-structured MIMO covariances from training data and derive the Cram\'er--Rao bound (CRB); learning Kronecker
+covariances from training data is therefore prior work. Loyka~\cite{loyka2001} gives the exponential correlation model we use.
+Al-Salih et al.~\cite{alsalih2018} use sparse Bayesian learning for massive MIMO-OFDM under pilot contamination; it is
+adjacent work and not our method. The NVIDIA Sionna tutorials~\cite{sionna} estimate frequency, time and spatial covariances
+separately and apply LMMSE one dimension at a time; we apply it jointly.
+
+\section{System Model}
+\subsection{OFDM channel}
+We simulate the frequency domain directly with $K=64$ subcarriers, all used, sample time $T_s=50$~ns and a 16-sample cyclic
+prefix (IEEE~802.11a numerology~\cite{ieee80211a}). The channel has $L=4$ (also 8) taps with an exponential power-delay
+profile $p_l\propto e^{-lT_s/\tau}$, $\tau=50$~ns, $\sum_l p_l=1$, an approximation of HIPERLAN/2 model~A~\cite{medbo1998,tgn2004}.
+With $N_t\times N_r$ antennas (2$\times$2 main case) each tap is
+\begin{equation}
+\mathbf{G}_l=\sqrt{p_l}\,\Rr^{1/2}\mathbf{W}_l\Rt^{1/2},\qquad [\mathbf{W}_l]_{ij}\sim\mathcal{CN}(0,1),
+\end{equation}
+and the gain on subcarrier $k$ is $\mathbf{H}[k]=\sum_l\mathbf{G}_l e^{-j2\pi kl/K}$. The spatial correlation follows the
+exponential model $[\mathbf{R}]_{ij}=\rho^{\,j-i}$ ($j\ge i$, Hermitian), complex $\rho$ allowed~\cite{loyka2001}; default $\rho=0.7$.
+
+\subsection{Kronecker covariance and ordering}
+All gains are stacked subcarrier-outermost, then column-major per subcarrier (index $kN_tN_r+tN_r+r$). Using
+$\mathrm{vec}(\mathbf{AXB})=(\mathbf{B}^T\otimes\mathbf{A})\mathrm{vec}(\mathbf{X})$~\cite{cookbook2012},
+\begin{equation}
+\Rh=\Rf\otimes(\Rt^T\otimes\Rr),\qquad \Rf=\mathbf{F}\,\mathrm{diag}(\mathbf{p})\,\mathbf{F}^H .
+\end{equation}
+The transpose is invisible with real $\rho$ (then $\Rt^T=\Rt$), which makes it an easy silent bug.
+
+\subsection{Pilots and observations}
+Comb pilots on every $D$-th subcarrier ($D=4$, 16 pilots), unit-modulus QPSK, time-orthogonal across transmit antennas.
+After dividing by the pilot, $\mathbf{y}=\mathbf{A}\mathbf{h}+\mathbf{n}$ with $\mathbf{A}=\mathbf{S}_P\otimes\mathbf{I}$
+and $\mathbf{n}\sim\mathcal{CN}(\mathbf{0},\sigma^2\mathbf{I})$; SNR $=1/\sigma^2$. The taps are identifiable iff the number of
+pilots is at least $L$, i.e.\ $D\le K/L$ when $D$ divides $K$.
+
+\subsection{Error metric}
+NMSE $=\sum_b\|\hat{\mathbf{h}}_b-\mathbf{h}_b\|^2/\sum_b\|\mathbf{h}_b\|^2$ over 200 test channels per seed (ratio of means),
+reported as mean $\pm$ std over 10 seeds. The per-realization average of $\|\mathbf{e}\|^2/\|\mathbf{h}\|^2$ is biased upward
+by Jensen's inequality (27\% in the 2$\times$2 setting, 55--64\% in SISO) and does not match theory, so it is not used.
+
+\section{Estimators and Learning}
+\subsection{Estimators}
+\emph{LS + linear interpolation} interpolates real and imaginary parts between pilots and holds the last pilot value at
+the band edge. \emph{LMMSE} is
+\begin{equation}
+\hat{\mathbf{h}}=\mathbf{R}\mathbf{A}^H(\mathbf{A}\mathbf{R}\mathbf{A}^H+\sigma^2\mathbf{I})^{-1}\mathbf{y},
+\end{equation}
+computed with linear solves, never explicit inverses. Three variants differ only in $\mathbf{R}$: frequency-only
+($\Rf\otimes\mathbf{I}$), joint oracle ($\Rh$, a benchmark rather than a practical receiver) and plug-in (learned factors).
+For any linear estimator $\mathbf{W}$ the exact MSE is
+\begin{equation}
+\varepsilon=\mathrm{tr}\big((\mathbf{WA}-\mathbf{I})\mathbf{R}(\mathbf{WA}-\mathbf{I})^H\big)+\sigma^2\,\mathrm{tr}(\mathbf{WW}^H),
+\end{equation}
+which we overlay on every simulation; they agree within 1--2\%. With all $K$ subcarriers used and $D\,|\,K$, the pilot DFT
+columns are orthogonal and the oracle LMMSE decouples per tap:
+\begin{equation}
+\mathrm{NMSE}=\sum_l \frac{p_l}{1+|P|\,p_l\,\mathrm{SNR}}\;\xrightarrow{\text{high SNR}}\;\frac{LD}{K\,\mathrm{SNR}},
+\end{equation}
+so each doubling of $D$ costs 3~dB at high SNR, and the error is the same on every subcarrier (no band edge in this model).
+
+\subsection{Kronecker-structured LMMSE}
+Because $\mathbf{A}\Rh\mathbf{A}^H=(\mathbf{S}_P\Rf\mathbf{S}_P^T)\otimes\mathbf{S}$ with $\mathbf{S}=\Rt^T\otimes\Rr$, the matrix
+to invert has eigenvectors $\mathbf{U}\otimes\mathbf{V}$ from the two small factors. The joint LMMSE then needs a $|P|\times|P|$
+and an $N\times N$ eigendecomposition ($N=N_tN_r$) plus element-wise division by $\lambda_i\mu_j+\sigma^2$, instead of a
+$|P|N\times|P|N$ solve with a $KN\times KN$ covariance. The estimate is identical.
+
+\subsection{Covariance learning}
+\emph{Spatial factors} are estimated as $\hat\Rr=\overline{\mathbf{H}\mathbf{H}^H}/N_t$ and $\hat\Rt=\overline{\mathbf{H}^H\mathbf{H}}/N_r$
+(not $\mathbf{H}^T\overline{\mathbf{H}}$, which estimates $\Rt^T$), normalised to trace $N_r$ and $N_t$. From noisy LS estimates
+$\mathbb{E}\{\hat{\mathbf{H}}\hat{\mathbf{H}}^H\}/N_t=\Rr+\sigma^2\mathbf{I}$, which shrinks the learned correlations by
+$1/(1+\sigma^2)$ however much data is used; subtracting $\sigma^2\mathbf{I}$ removes the bias exactly at pilot subcarriers
+(interpolated values mix several pilots' noise), followed by projection onto the positive-semidefinite cone. The
+\emph{structured learner} (Part~3) fits the $L$ tap powers by non-negative least squares on the noise-corrected pilot
+covariance and one complex $\rho$ per array side by the method of moments, giving $\hat\Rf\otimes(\hat\Rt^T\otimes\hat\Rr)$. The
+\emph{sample-covariance learner} fits each training block in the delay domain, removes the noise and projects to PSD, with
+no Kronecker structure. Each result states its training source (true channels or noisy pilots) and size $B$.
+
+\subsection{Sufficient statistics and moment equations}
+Both learners work only with second-order averages of the training data; this subsection shows why nothing else is
+needed. Let $\mathbf{y}_1,\dots,\mathbf{y}_B$ be the pilot observations of $B$ independent training blocks,
+$\mathbf{y}_b=\mathbf{A}\mathbf{h}_b+\mathbf{n}_b\sim\mathcal{CN}(\mathbf{0},\mathbf{C}(\boldsymbol\theta))$ with
+$\mathbf{C}(\boldsymbol\theta)=\mathbf{A}\mathbf{R}(\boldsymbol\theta)\mathbf{A}^H+\sigma^2\mathbf{I}$, where $\boldsymbol\theta$ collects the unknown
+covariance parameters (tap powers $\mathbf{p}$ and the spatial coefficients). The log-likelihood is
+\begin{align}
+&\ln f(\mathbf{y}_1,\dots,\mathbf{y}_B;\boldsymbol\theta)\nonumber\\
+&=-\sum_{b=1}^{B}\Big(\ln\det\big(\pi\mathbf{C}\big)+\mathbf{y}_b^H\mathbf{C}^{-1}\mathbf{y}_b\Big)\nonumber\\
+&=-B\Big(\ln\det\big(\pi\mathbf{C}(\boldsymbol\theta)\big)+\mathrm{tr}\big(\mathbf{C}(\boldsymbol\theta)^{-1}\hat{\mathbf{S}}\big)\Big),\\
+\hat{\mathbf{S}}&=\frac1B\sum_{b=1}^{B}\mathbf{y}_b\mathbf{y}_b^H,\nonumber
+\end{align}
+using $\mathbf{y}^H\mathbf{C}^{-1}\mathbf{y}=\mathrm{tr}(\mathbf{C}^{-1}\mathbf{y}\mathbf{y}^H)$. The data enter only through $\hat{\mathbf{S}}$, so by the
+Fisher--Neyman factorisation theorem~\cite{kay1993} the pilot sample covariance $\hat{\mathbf{S}}$ is a sufficient statistic for
+$\boldsymbol\theta$: any estimator of the covariance from noisy pilots can be written as a function of $\hat{\mathbf{S}}$ without
+loss~\cite{werner2009}. It is unbiased, $\mathbb{E}\{\hat{\mathbf{S}}\}=\mathbf{A}\mathbf{R}(\boldsymbol\theta)\mathbf{A}^H+\sigma^2\mathbf{I}$, and the learners
+equate it with its expectation (method of moments).
+
+\emph{Tap powers.} With the pilots of one antenna pair, $\mathbf{A}\mathbf{R}\mathbf{A}^H=\mathbf{F}_P\mathrm{diag}(\mathbf{p})\mathbf{F}_P^H=\sum_l p_l\,\mathbf{f}_{P,l}\mathbf{f}_{P,l}^H$
+is linear in $\mathbf{p}$, so
+\begin{equation}
+\hat{\mathbf{S}}_{\text{pair}}-\sigma^2\mathbf{I}\approx\sum_{l=0}^{L-1}p_l\,\mathbf{f}_{P,l}\mathbf{f}_{P,l}^H,\qquad p_l\ge0,
+\end{equation}
+is a linear least-squares problem in $\mathbf{p}$ with non-negativity, solved by non-negative least squares and normalised to
+$\sum_l p_l=1$ (Parts~1 and~3). Pooling the pairs is allowed because every pair has the same frequency covariance $\Rf$.
+
+\emph{Spatial factors.} At one pilot subcarrier the LS estimate is $\hat{\mathbf{H}}=\mathbf{H}+\mathbf{E}$, and
+$\mathbb{E}\{\mathbf{H}\mathbf{H}^H\}=\Rr^{1/2}\,\mathbb{E}\{\mathbf{W}\Rt\mathbf{W}^H\}\,\Rr^{1/2}=\mathrm{tr}(\Rt)\,\Rr$ (the cross terms of $\mathbf{W}$ have
+zero mean), so
+\begin{equation}
+\mathbb{E}\{\hat{\mathbf{H}}\hat{\mathbf{H}}^H\}/N_t=\Rr+\sigma^2\mathbf{I},\qquad \mathbb{E}\{\hat{\mathbf{H}}^H\hat{\mathbf{H}}\}/N_r=\Rt+\sigma^2\mathbf{I},
+\end{equation}
+using $\mathrm{tr}(\Rt)=N_t$ and $\mathrm{tr}(\Rr)=N_r$. These averages are the blocks of $\hat{\mathbf{S}}$ summed over subcarriers and
+antennas, and subtracting $\sigma^2\mathbf{I}$ makes them unbiased; without it the learned correlations shrink by $1/(1+\sigma^2)$
+for any $B$. Because $\hat{\mathbf{H}}^T\overline{\hat{\mathbf{H}}}$ has expectation $N_r(\Rt^T+\sigma^2\mathbf{I})$, using it instead estimates
+$\Rt^T$, the transpose error that is invisible with real $\rho$. Finally, $\hat\rho$ is the mean of the first superdiagonal
+of the corrected $\hat\Rt$ (or $\hat\Rr$), since that superdiagonal of the exponential model equals $\rho$.
+
+\section{Setup and Verification}
+Parameters follow a shared conventions document agreed by all members. Seeds: test channels $s=0..9$, training channels
+$1000+s$, test noise $2000+s$ (reused across SNRs and estimators), training noise $3000+s$; training and test channels never
+overlap. Every function has unit tests (the Kronecker ordering with complex $\rho$, FFT against the explicit DFT sum, PSD
+and unit diagonal of the correlation matrices, the closed forms), and every result is saved with its configuration and
+seeds. A convention check confirms that the shared core exists once and that every part uses the same parameter values.
+The SISO package of Part~1 is an independent implementation; on identical data it agrees with the shared code to $10^{-15}$.
+Table~\ref{tab:assume} lists the assumptions of the learners and experiments, each standard in the literature.
+
+\begin{table}[!t]
+\caption{Assumptions of the learners and experiments}\label{tab:assume}
+\centering\small\resizebox{\columnwidth}{!}{%
+\begin{tabular}{p{3.0cm}p{4.6cm}}
+\toprule
+Assumption & Support / limitation\\
+\midrule
+Noise variance $\sigma^2$ known & ``supposed to be known or accurately estimated''~\cite{savaux2017}; estimable from null subcarriers~\cite{mei2021}, which our full-band model lacks\\
+Unit average channel power & fixed covariance trace defines the SNR~\cite{werner2009}\\
+$L$ known, or only $L\le$ CP $=16$ & CP longer than the channel~\cite{morelli2001}; the bound alone costs $\le0.48$~dB\\
+$\rho$ fitted to the exponential model by moments & \cite{loyka2001}; for 2$\times$2 no restriction beyond Kronecker\\
+Training SNR = test SNR & as in~\cite{werner2009}; other training SNRs not studied\\
+Default $B=50$ (Part 3), $B=200$ (Part 1) & every learned result states $B$\\
+``Fixed prior'' = robust LMMSE (uniform profile over the CP) & the standard robust design~\cite{mei2021,auer2005}\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Results}\label{sec:results}
+\subsection{Part 1: frequency correlation and pilot design (SISO)}
+Fig.~\ref{fig:p1} and Table~\ref{tab:p1}. Frequency LMMSE beats LS with interpolation by 6.4--11.2~dB; LS flattens at high
+SNR because of interpolation error and the band edge. With tap powers learned from 200 noisy training blocks, LMMSE is
+within 0.013~dB of the oracle. For a target declared in advance (NMSE $\le-20$~dB at 20~dB SNR), LMMSE needs 4 pilots
+($L=4$) or 8 ($L=8$), LS needs 16 or 32: four times fewer pilots. Beyond the last pilot LS degrades strongly
+($-0.6$~dB at $k=63$ for $D=16$), whereas the LMMSE error is flat; with guard bands (a labelled variant) LMMSE also degrades
+at the edges ($-22.5$ vs.\ $-25.8$~dB). At 10~dB the QPSK bit error rate after zero-forcing equalisation is 1.7$\times$
+(LS) and 1.2$\times$ (LMMSE) that with perfect channel knowledge.
+
+Fig.~\ref{fig:p1b} shows the pilot-spacing sweep and the error per subcarrier. LMMSE loses about 3~dB per doubling of $D$
+at high SNR, as the closed form (5) predicts, and stays usable up to the identifiability limit $|P|=L$; for $L=8$ the
+spacings $D=12$ and 16 leave fewer pilots than taps and are not identifiable even without noise. Part of the LS loss at
+large $D$ is a band-edge effect: for $D=16$ the last 15 subcarriers lie beyond the last pilot. Combs that do not divide 64
+($D=6,12$) make the LMMSE error vary by 0.5 and 2~dB across subcarriers.
+
+\emph{Two learning pitfalls.} A ``naive'' learner that takes the sample covariance of interpolated LS estimates as if they
+were channels has an error floor: at $B=200$ and 10~dB it reaches $-14.30$~dB against $-16.34$~dB for the corrected learner
+(covariance error 0.095 vs.\ 0.028), and at 30~dB it saturates at $-25.4$~dB against $-36.1$~dB for the oracle. The cause is
+the noise on the diagonal and the smoothing of the interpolation, which do not average out with more data. Second, the
+per-realization NMSE average lies 55--64\% above the theory in SISO, because $\|\mathbf{h}\|^2$ has only
+$1/\sum_l p_l^2\approx2.1$ effective degrees of freedom; the ratio of means matches the theory within 1.1\%.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.49\textwidth]{part1_pilot_spacing.png}\hfill
+\includegraphics[width=0.47\textwidth]{part1_band_edge.png}
+\caption{Part 1. Left: NMSE vs number of pilots (spacing $D$) for $L=4$ and 8 at 10 and 20~dB, with the pre-declared target
+and the closed form; shaded = fewer pilots than taps. Right: NMSE per subcarrier at 20~dB for $D=4$ and $D=16$, for combs
+that do not divide 64, and for a labelled guard-band variant.}\label{fig:p1b}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering\includegraphics[width=0.95\textwidth]{part1_nmse_snr.png}
+\caption{Part 1 (SISO, $L=4$, $D=4$): (a) NMSE vs SNR of LS + interpolation, oracle and learned LMMSE, with exact formulas;
+(b) gap of the learned estimators to the oracle; (c) BER after equalisation.}\label{fig:p1}
+\end{figure*}
+
+\begin{table}[!t]
+\caption{Part 1: SISO NMSE (dB, exact) vs SNR ($D=4$) and vs pilot spacing (10 dB)}\label{tab:p1}
+\centering\small\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+SNR (dB) & 0 & 10 & 20 & 30\\
+\midrule
+LS + interp. & $-1.49$ & $-11.35$ & $-20.17$ & $-24.88$\\
+Oracle LMMSE & $-7.85$ & $-16.32$ & $-26.05$ & $-36.02$\\
+\midrule
+Spacing $D$ (pilots) & 2 (32) & 4 (16) & 8 (8) & 16 (4)\\
+\midrule
+LS + interp. & $-11.19$ & $-11.35$ & $-10.12$ & $-5.98$\\
+Oracle LMMSE & $-19.19$ & $-16.32$ & $-13.56$ & $-10.96$\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Part 2: spatial correlation (MIMO)}
+\emph{Channel model and ordering.} The generated channels have average power 0.999, and the frequency response equals the
+explicit DFT of the taps. The ordering test uses complex correlation ($\rho_r=0.7e^{j0.6}$, $\rho_t=0.6e^{-j0.9}$): the
+sample covariance of 40\,000 channels deviates from (2) by 0.008 (relative Frobenius error) and from the two common wrong
+orderings $\Rf\otimes(\Rt\otimes\Rr)$ and $\Rf\otimes(\Rr\otimes\Rt^T)$ by 0.81 and 0.25.
+
+\emph{Spatial gain.} Figs.~\ref{fig:p2}--\ref{fig:rho} and Table~\ref{tab:p2}. In the 2$\times$2 channel ($\rho=0.7$) joint LMMSE
+gains 0.97~dB over frequency-only LMMSE at 0~dB and 0.01~dB at 30~dB: with 16 pilots for 4 taps per antenna pair the data
+alone determine the channel once noise is small. The gain is exactly zero at $\rho=0$ (then $\Rt=\Rr=\mathbf{I}$), and the
+frequency-only NMSE does not depend on $\rho$, so every change with $\rho$ is spatial gain. The gain grows faster than
+linearly with $\rho$ (1.34~dB at $\rho=0.9$, 2.22~dB at 0~dB SNR), grows as pilots become sparser (0.29~dB at $D=2$ to
+0.81~dB at $D=16$) and with more taps ($L=8$: 0.41 vs.\ 0.08~dB at 20~dB). Exploiting spatial correlation therefore helps
+most exactly when the pilot overhead is reduced.
+
+\begin{figure}[!t]
+\centering\includegraphics[width=\columnwidth]{part2_nmse_snr.png}
+\caption{Part 2 (2$\times$2, $L=4$, $D=4$, $\rho=0.7$): NMSE vs SNR of LS, frequency-only and joint oracle LMMSE (left) and
+the spatial gain (right); markers simulation, lines exact.}\label{fig:p2}
+\end{figure}
+
+\begin{figure}[!t]
+\centering\includegraphics[width=\columnwidth]{part2_gain_rho.png}
+\caption{Part 2: NMSE (left) and gain of joint over frequency-only LMMSE (right) vs the spatial correlation $\rho$ at 10~dB;
+exact curves on a fine grid, simulation markers.}\label{fig:rho}
+\end{figure}
+
+\begin{table}[!t]
+\caption{Part 2: 2$\times$2 NMSE (dB) and spatial gain}\label{tab:p2}
+\centering\small\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+SNR (dB) & 0 & 10 & 20 & 30\\
+\midrule
+LS + interp. & $-1.53$ & $-11.40$ & $-20.21$ & $-24.90$\\
+Freq.-only LMMSE & $-7.90$ & $-16.37$ & $-26.10$ & $-36.07$\\
+Joint oracle LMMSE & $-8.87$ & $-16.80$ & $-26.18$ & $-36.08$\\
+Spatial gain & 0.97 & 0.43 & 0.08 & 0.01\\
+\midrule
+$\rho$ (10 dB) & 0 / 0.3 / 0.5 & 0.7 & 0.9 & \\
+Spatial gain & 0 / 0.04 / 0.15 & 0.43 & 1.34 & \\
+\midrule
+$D$ (10 dB, $\rho=0.7$) & 2 / 4 & 8 & 16 & \\
+Spatial gain & 0.29 / 0.43 & 0.61 & 0.81 & \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\emph{Complexity (proposal Exp.~6).} Table~\ref{tab:cx}. The full joint LMMSE builds a $KN\times KN$ covariance, so its memory
+grows like $(KN)^2$; the Kronecker-structured form gives the same estimate (difference $\le5\cdot10^{-14}$) about 11$\times$
+faster at 4$\times$4 and 25$\times$ faster at 8$\times$8, with 13.7$\times$ less memory (single run; timings vary by about
+$\pm$20\%).
+
+\begin{table}[!t]
+\caption{Part 2: full vs Kronecker-structured LMMSE (200 channels, 10 dB)}\label{tab:cx}
+\centering\small\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+Array (unknowns) & 2$\times$2 (256) & 4$\times$4 (1024) & 8$\times$8 (4096)\\
+\midrule
+Full: time / memory & 2.6 ms / 2.5 MB & 57 ms / 28 MB & 1.61 s / 453 MB\\
+Kronecker: time / memory & 1.7 ms / 2.1 MB & 5.4 ms / 8.3 MB & 66 ms / 33 MB\\
+Speed-up / memory saving & 1.5 / 1.2 & 10.7 / 3.4 & 24.6 / 13.7\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\emph{Non-separable channel (proposal Exp.~5).} Fig.~\ref{fig:nonsep}. If each delay arrives from its own direction (spatial
+coefficient $0.9e^{jl\Delta}$ for tap $l$, as in the per-tap correlation of the TGn models~\cite{tgn2004}), the covariance is
+$\sum_l p_l(\mathbf{f}_l\mathbf{f}_l^H)\otimes\mathbf{S}_l$ and is a Kronecker product only for $\Delta=0$. A Kronecker learner
+converges to the moment-matched $\Rf\otimes\bar{\mathbf{S}}$, $\bar{\mathbf{S}}=\sum_l p_l\mathbf{S}_l$; it loses up to 2.25~dB
+(0~dB SNR) and, for $\Delta=\pi/4$--$\pi/2$ at 10~dB, is worse than ignoring space ($-15.96$ vs.\ $-16.32$~dB). The Kronecker pair
+closest in Frobenius norm~\cite{vanloan1993} is far worse (up to 12~dB) although its matrix error is smaller, because it
+distorts the delay profile; the moment-matched pair keeps $\Rf$ exact. The oracle itself does not depend on $\Delta$: with
+$D\,|\,K$ the taps decouple at the pilots and a per-tap direction is only a unitary rotation.
+
+\begin{figure*}[!t]
+\centering\includegraphics[width=0.92\textwidth]{part2_nonseparable.png}
+\caption{Part 2, non-separable channel: NMSE of LMMSE with the true covariance, the moment-matched and the best-fit Kronecker
+approximations, and frequency-only LMMSE vs the delay--direction coupling $\Delta$, at 0 and 10~dB.}\label{fig:nonsep}
+\end{figure*}
+
+\emph{Spatial factors from noisy pilots.} Table~\ref{tab:bias}. With 50 training blocks and the bias correction, the plug-in
+LMMSE is within 0.03--0.33~dB of the oracle; without it, up to 1.4~dB is lost at low SNR and high correlation. These
+functions are the interface used by the learners of Part~3.
+
+\begin{table}[!t]
+\caption{Part 2: plug-in LMMSE with spatial factors learned from 50 noisy pilot blocks (NMSE, dB)}\label{tab:bias}
+\centering\small\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+Setting & Oracle & Corrected & Uncorrected & Freq.-only\\
+\midrule
+0 dB, $\rho=0.7$ & $-8.87$ & $-8.84$ & $-8.49$ & $-7.90$\\
+0 dB, $\rho=0.9$ & $-10.14$ & $-10.01$ & $-8.95$ & $-7.91$\\
+$-5$ dB, $\rho=0.9$ & $-6.99$ & $-6.66$ & $-5.29$ & $-4.64$\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Part 3: covariance learning}
+Fig.~\ref{fig:p3} and Table~\ref{tab:p3}. With $B=50$ noisy training blocks, the structured learner is within 0.03~dB of the
+oracle at every SNR ($-8.84$ vs.\ $-8.87$~dB at 0~dB). The sample covariance needs far more data: at 0~dB it is worse than
+frequency-only LMMSE with $B=50$ and still 0.34~dB short at $B=200$. A fixed robust prior (uniform profile over the cyclic
+prefix, no spatial correlation~\cite{mei2021}) learns nothing and is worse than LS at 10~dB. Under mismatch a fixed
+covariance can be worse than none: a wrong phase of $\rho$ (180$^\circ$) costs 4.1~dB relative to frequency-only LMMSE at
+10~dB, while relearning with 50 blocks recovers to within 0.25~dB of the oracle in every case. Assuming only $L\le16$
+instead of $L=4$ costs at most 0.48~dB. Learning takes a few milliseconds for $B=200$.
+
+\emph{Learned covariance vs SNR (proposal Exp.~1).} Fig.~\ref{fig:p3a} and Table~\ref{tab:p3a}: the structured learner from noisy
+pilots tracks the oracle over the whole SNR range, the sample covariance is close only from about 10~dB, and the gap
+between all LMMSE variants closes at high SNR, where the data alone determine the channel.
+
+\begin{figure*}[!t]
+\centering\includegraphics[width=0.70\textwidth]{part3_learned_snr.png}
+\caption{Part 3 (2$\times$2, $B=50$): (a) NMSE vs SNR of LS, the fixed robust prior, frequency-only and oracle LMMSE, and the
+structured and sample-covariance learners from noisy pilots; (b) loss of each learner relative to the oracle.}\label{fig:p3a}
+\end{figure*}
+
+\begin{table}[!t]
+\caption{Part 3: NMSE (dB) vs SNR with learned covariance ($B=50$, 2$\times$2)}\label{tab:p3a}
+\centering\small\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+SNR (dB) & 0 & 10 & 20 & 30\\
+\midrule
+LS + interp. & $-1.53$ & $-11.40$ & $-20.21$ & $-24.90$\\
+Fixed robust prior & $-3.03$ & $-10.45$ & $-20.09$ & $-30.05$\\
+Frequency-only LMMSE (true $\Rf$) & $-7.90$ & $-16.37$ & $-26.10$ & $-36.07$\\
+Sample covariance, pilots & $-7.67$ & $-16.07$ & $-26.05$ & $-36.07$\\
+Structured, pilots & $-8.84$ & $-16.79$ & $-26.18$ & $-36.08$\\
+Oracle & $-8.87$ & $-16.80$ & $-26.18$ & $-36.08$\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\emph{Mismatch and safe operating region (proposal Exp.~4).} Fig.~\ref{fig:p3m} and Table~\ref{tab:safe}. A covariance learned
+once at the nominal condition ($\rho=0.7$, $\tau=50$~ns, $L=4$) is used when the channel changes. It stays better than
+frequency-only LMMSE only when the correlation is at least as strong as assumed and has the same phase; a weaker correlation,
+any phase change of $45^\circ$ or more, a different delay spread or more taps make it worse than not using a spatial prior at
+all. Relearning with 50 blocks from the new condition always recovers to within 0.25~dB of the oracle, so a receiver should
+relearn, or fall back to frequency-only LMMSE, when it cannot tell whether the statistics have changed.
+
+\begin{figure*}[!t]
+\centering\includegraphics[width=0.90\textwidth]{part3_mismatch.png}
+\caption{Part 3: NMSE when the test channel differs from the training condition (size and phase of $\rho$, delay decay
+$\tau$, number of taps $L$) at 0~dB (top) and 10~dB (bottom): fixed covariance, relearned, oracle, frequency-only, LS.}\label{fig:p3m}
+\end{figure*}
+
+\begin{table}[!t]
+\caption{Part 3: fixed covariance minus frequency-only LMMSE at 10 dB (dB; positive = the fixed prior hurts)}\label{tab:safe}
+\centering\small\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llc}
+\toprule
+Test condition & Difference (dB) & Region\\
+\midrule
+$|\rho|=0$ / 0.3 / 0.5 & $+1.77$ / $+0.76$ / $+0.13$ & unsafe\\
+$|\rho|=0.7$ / 0.9 / 0.95 & $-0.42$ / $-0.82$ / $-0.90$ & safe\\
+phase of $\rho$: $45^\circ$ / $90^\circ$ / $135^\circ$ / $180^\circ$ & $+0.17$ / $+1.82$ / $+3.48$ / $+4.12$ & unsafe\\
+$\tau=25$ / 100 / 200 / 400 ns & $+0.25$ / $+0.06$ / $+0.48$ / $+0.72$ & unsafe\\
+$L=8$ / 12 / 16 & $+0.91$ / $+0.91$ / $+0.89$ & unsafe\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure*}[!t]
+\centering\includegraphics[width=0.70\textwidth]{part3_training_size.png}
+\caption{Part 3 (2$\times$2): NMSE (top) and covariance error (bottom) vs the number of training blocks $B$ for the
+structured and sample-covariance learners, from noisy pilots and from true channels.}\label{fig:p3}
+\end{figure*}
+
+\begin{table}[!t]
+\caption{Part 3: NMSE (dB) of learned LMMSE from noisy pilots}\label{tab:p3}
+\centering\small\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+Condition & $B=20$ & $B=50$ & $B=200$ & Oracle\\
+\midrule
+0 dB, $\rho=0.7$, structured & $-8.78$ & $-8.82$ & $-8.86$ & $-8.87$\\
+0 dB, $\rho=0.7$, sample cov. & $-6.49$ & $-7.74$ & $-8.53$ & $-8.87$\\
+0 dB, $\rho=0.9$, structured & $-9.85$ & $-9.98$ & $-10.12$ & $-10.14$\\
+10 dB, $\rho=0.7$, sample cov. & $-13.33$ & $-16.07$ & $-16.71$ & $-16.80$\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Reproduction of Published Results}\label{sec:repro}
+\begin{figure*}[!t]
+\centering\includegraphics[width=0.70\textwidth]{reproductions_grid.png}
+\caption{Reproductions with the shared code (lines and markers ours, $\times$ = values read from the papers): Savaux and
+Lou\"et Fig.~12 (top left), Werner and Jansson Fig.~3 (top right), Morelli and Mengali Fig.~7 (bottom left), Mei et al.\
+Fig.~9 (bottom right).}\label{fig:repro}
+\end{figure*}
+
+The paper reproductions were carried out by Anumay Rai. To validate the shared code independently, published figures of
+four papers from the proposal were re-created with it (Fig.~\ref{fig:repro}, Table~\ref{tab:repro}). For every linear
+estimator the exact error (4) is computed next to a Monte Carlo simulation; paper values were read from 300-dpi renderings
+of the figures (about $\pm5$\% reading error). Nothing was tuned to force agreement, and every discrepancy is reported.
+
+\emph{Savaux and Lou\"et~\cite{savaux2017}, Fig.~12.} A 4$\times$4 MIMO channel with true spatial correlation $\rho=0.3$ is
+estimated by an LMMSE that assumes $\hat\rho=0.8$; orthogonal equal-power pilots. The mismatch MSE (their eq.~27) is the sum
+of the noise passed by the filter and the bias of smoothing with the wrong correlation, and their eq.~29 bounds it with Von
+Neumann's trace inequality. Our eq.~27 equals a direct matrix computation to $5\cdot10^{-14}$, a Monte Carlo run with the
+project code (20\,000 channels per SNR) agrees within 0.4\%, and the bounds hold. The published values agree at 0--5~dB but
+are too low above 10~dB; at 25 and 30~dB they lie below the matched MMSE (0.039 vs.\ 0.050, 0.010 vs.\ 0.016), which no
+estimator can beat. Solving, point by point, for the SNR scaling that makes the paper's own formulas hit its curves gives
+the same scaling for the exact curve and the upper bound, growing with SNR; one parameter, a stretched SNR axis
+$s_{\text{eff}}=s^{1.087}$, fits all 14 published points within 4.1\% (127\% without it). The cause cannot be confirmed
+without the authors' code.
+
+\emph{Werner and Jansson~\cite{werner2009}, Figs.~2--3.} Kronecker factors of a 3$\times$3 channel with complex correlation are
+learned from $N$ training blocks of six symbols (500 trials). We implemented their six estimators (unstructured ML,
+structured Kronecker fit, two high-SNR variants, the transmit/receive estimator, and covariance matching) and computed the
+CRB from first principles (Slepian--Bangs, 19 real parameters, pseudo-inverse for the scale ambiguity, one null direction).
+All curves agree within reading error (CRB 0.533 at $N=6$, 0.094 at 20~dB). As in the paper, the structured estimator beats
+the unstructured one, the noise-biased estimators reach a floor, and covariance matching lies on the CRB, but only with the
+single Gauss--Newton step of the paper; iterating it to convergence over-fits (0.44 vs.\ 0.30 at $N=20$). Mapping their factor
+to $\Rt$ instead of $\Rt^T$ raises every error from 0.056 to 1.25, which confirms our Kronecker ordering with a published
+result.
+
+\emph{Morelli and Mengali~\cite{morelli2001}, Figs.~2, 7, 8.} $N=2048$ with 1801 used subcarriers, $L=40$ taps, 151 or 76
+comb pilots; ML, MMSE, linear (RRE) and sinc (LE) interpolation. All four estimators are within 0.14--0.52~dB of the
+published curves, the paper's closed forms (eqs.~30, 31, 35, 36) equal ours to $10^{-13}$, and its stated losses of LE (6 and
+3~dB) are reproduced as 5.9 and 3.0~dB. The linear-interpolation floor of Fig.~8 is 10--12\% lower than published (it would
+match with $L\approx44$; not tuned). Fig.~2 matches only with the un-normalised power profile of the paper's Sec.~IV,
+whereas Figs.~7--8 use the normalised one. Its per-subcarrier error peaks at the band edges ($n\approx\pm206$), the same
+effect Part~1 finds with guard bands.
+
+\emph{Mei et al.~\cite{mei2021}, Figs.~4, 9, 13.} A 512-point FFT with 408 used subcarriers, one block-pilot symbol, ITU-R
+Office~B / Pedestrian~A / Pedestrian~B channels; the receiver selects the correlation function by predicting one half of the
+pilots from the other half. Fig.~9, the main result, is reproduced within 0.05--0.2~dB once the robust correlation is taken,
+as the paper states, as the FFT of a \emph{discrete} uniform profile (a continuous profile is 1.5--2.1~dB off); the SNR is
+defined over all 512 bins (LS starts at $408/512$). Fig.~4 (resolution of the selection) matches with $\kappa=K$ degrees of
+freedom, not the $2K$ stated below the paper's eq.~(17). Fig.~13 is reproduced in part (two of four curves): the other two
+depend on a timing-error range the paper does not state, and a scan shows that no single range fits all curves.
+
+\begin{table}[!t]
+\caption{Summary of the reproductions (by Anumay Rai)}\label{tab:repro}
+\centering\small\resizebox{\columnwidth}{!}{%
+\begin{tabular}{p{1.55cm}p{1.0cm}p{4.75cm}}
+\toprule
+Paper & Figures & Agreement / finding\\
+\midrule
+Savaux 2017 & 12 & formulas reproduced exactly; published curve explained by an SNR-axis stretch (14 points within 4.1\%)\\
+Werner 2009 & 2, 3 & six estimators and CRB within reading error; one-step estimator reaches the CRB\\
+Morelli 2001 & 2, 7, 8 & within 0.14--0.52 dB; normalisation differs between figures\\
+Mei 2021 & 4, 9, 13 & Figs.~4, 9 within 0.2 dB; Fig.~13 in part; $\kappa=K$, not $2K$\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Novelty and Scope of the Contribution}\label{sec:novelty}
+The statements below are limited to the papers reviewed for this project~\cite{savaux2017,morelli2001,auer2005,mei2021,yang2001,werner2009,loyka2001,alsalih2018,sionna};
+no systematic literature search was carried out, so no method is claimed to be new to the field.
+
+\emph{Our own work.} All code was written by the team from scratch (no code from the papers was used): the channel
+generators, estimators, learners, the exact-error checks, the experiments and the four reproductions.
+
+\emph{Taken from the literature.} The estimators (LS with interpolation, LMMSE~\cite{savaux2017,morelli2001,kay1993}), learning
+Kronecker covariance factors from training data~\cite{werner2009}, the exponential correlation model~\cite{loyka2001} and the
+robust uniform-profile prior~\cite{mei2021} are established and are used, not invented, here.
+
+\emph{Not found in the reviewed papers.} (i) A joint frequency--spatial LMMSE for MIMO-OFDM with comb pilots in which both the
+delay profile and the Kronecker spatial factors are learned from \emph{noisy pilots}, with a pilot-only bias correction that
+follows from the sufficient statistic (Section~IV-D); the reviewed works either assume the statistics, estimate them from true
+channels~\cite{sionna}, or learn spatial covariances of flat channels~\cite{werner2009}. (ii) One framework that evaluates this
+estimator against SNR, spatial correlation, pilot spacing, delay spread, training size, covariance mismatch and a non-separable
+channel, with every simulation checked against an exact error formula. (iii) The observation that, for a non-separable
+channel, the Kronecker fit closest in Frobenius norm is a poor prior while the moment-matched one is not. (iv) Findings on the
+reproduced papers: the stretched SNR axis of~\cite[Fig.~12]{savaux2017}, the differing normalisations in~\cite{morelli2001}, and
+the degrees of freedom and discrete robust correlation in~\cite{mei2021}.
+
+\section{Work Division}\label{sec:team}
+Table~\ref{tab:team} lists the contribution of each member. All three members agreed on the parameters, conventions and
+assumptions, and every part was cross-checked against at least one other part.
+
+\begin{table}[!t]
+\caption{Contribution of each member}\label{tab:team}
+\centering\small\resizebox{\columnwidth}{!}{%
+\begin{tabular}{p{1.75cm}p{5.75cm}}
+\toprule
+Member & Work\\
+\midrule
+Diddigi Srivatsa (Part 1) & SISO-OFDM simulator (tap model, comb pilots, LS + interpolation, oracle and learned frequency LMMSE, exact error and closed form); NMSE vs SNR with a BER check; pilot-spacing sweep with a pre-declared target; band-edge analysis including a guard-band variant; independent cross-check of the shared code.\\
+\midrule
+Anumay Rai (Part 2) & MIMO channel generator and spatial correlation; Kronecker ordering (proof and complex-$\rho$ test); orthogonal pilots and observation model; shared core library, conventions and derivations; MIMO experiments (NMSE vs SNR, gain vs $\rho$, $D$, $L$); non-separable channel; Kronecker-structured LMMSE and complexity; spatial-factor learning with noise-bias correction; integration and verification of all parts; \textbf{reproduction of the four papers} (Section~\ref{sec:repro}).\\
+\midrule
+Karedla Venkata Satya Prakash (Part 3) & Structured and sample-covariance learners (true channels and noisy pilots); train/test framework and result format; learned-covariance NMSE vs SNR; training-size study with factor errors; covariance mismatch and relearning; verification against exact formulas and cross-check with Parts 1 and 2.\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Limitations}
+Simulation only, with a quasi-static frequency-selective Rayleigh channel; no time variation, pilot contamination or
+hardware impairments. All 64 subcarriers are used (no guard bands, except in a labelled variant), and the noise variance is
+assumed known to the learners; in a practical receiver it would be estimated from the part of the pilot data that the
+channel cannot explain~\cite{werner2009}. The Kronecker model is an assumption, tested where it breaks. Ten seeds are used;
+the proposal prefers more for final confidence intervals. Training and test SNR are equal. Not done (optional in the
+proposal): a spatial-only LMMSE in the separability study, an adaptive update strategy for the mismatch study, and the
+learners on the non-separable channel. Two of the four curves of Mei et al.'s Fig.~13 could not be reproduced because a
+setting is not stated in the paper.
+
+\section{Conclusion}
+A receiver can learn the frequency--spatial covariance well enough for LMMSE: with a structured model, 50 noisy training
+blocks bring the plug-in estimator within 0.03~dB of the oracle, while an unstructured covariance needs far more data.
+Frequency correlation gives the large gain over LS (6--11~dB, or four times fewer pilots for a fixed target); spatial
+correlation adds up to about 1--2~dB, most when pilots are sparse and noise is high. The Kronecker structure also makes the
+estimator cheap, but a wrong or non-separable covariance can be worse than none, so learned priors should be checked against
+a frequency-only fallback. All results are reproducible from the code, and the code itself is validated against four
+published papers.
+
+\section*{Code Availability}
+All code, results (every plot with its data, configuration and seeds) and the paper reproductions are available at
+\url{https://github.com/AnumayRai/Channel_Gain_Estimation}.
+
+\FloatBarrier
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

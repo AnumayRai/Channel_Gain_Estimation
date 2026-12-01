@@ -1,0 +1,184 @@
+
+=============== python -m pytest -q -p no:cacheprovider -p no:anyio
+..............                                                           [100%]
+14 passed in 3.43s
+
+=============== python experiments/exp_learned_nmse_vs_snr.py
+NMSE (dB)  SNR:       0       5      10      15      20      25      30
+lmmse_freq                   -7.90  -11.88  -16.37  -21.17  -26.10  -31.08  -36.07
+lmmse_joint_oracle           -8.87  -12.59  -16.80  -21.37  -26.18  -31.11  -36.08
+lmmse_fixed                  -3.03   -6.23  -10.45  -15.18  -20.09  -25.06  -30.05
+lmmse_joint_plugin           -8.84  -12.58  -16.79  -21.37  -26.18  -31.10  -36.08
+lmmse_joint_plugin_true      -8.86  -12.58  -16.79  -21.37  -26.18  -31.10  -36.08
+lmmse_sample_ls              -7.67  -11.56  -16.07  -21.01  -26.05  -31.06  -36.07
+lmmse_sample_true            -8.59  -12.30  -16.54  -21.19  -26.09  -31.07  -36.07
+ls_interp                    -1.53   -6.50  -11.40  -16.08  -20.21  -23.24  -24.90
+
+=============== python experiments/exp_training_size.py
+
+--- SNR 0 dB, rho 0.7: NMSE (dB), B = [5, 10, 20, 50, 100, 200]
+lmmse_joint_plugin           -8.58   -8.66   -8.78   -8.82   -8.85   -8.86
+lmmse_joint_plugin_true      -8.66   -8.76   -8.83   -8.86   -8.87   -8.87
+lmmse_sample_ls              -3.52   -5.26   -6.49   -7.74   -8.22   -8.53
+lmmse_sample_true            -4.53   -6.72   -7.98   -8.59   -8.74   -8.82
+lmmse_joint_plugin_L16       -8.21   -8.44   -8.65   -8.75   -8.80   -8.84
+lmmse_joint_oracle           -8.87   -8.87   -8.87   -8.87   -8.87   -8.87
+lmmse_freq                   -7.90   -7.90   -7.90   -7.90   -7.90   -7.90
+covariance relative error:
+lmmse_joint_plugin           0.260   0.216   0.137   0.090   0.067   0.045
+lmmse_joint_plugin_true      0.262   0.203   0.122   0.070   0.050   0.036
+lmmse_sample_ls              0.866   0.627   0.477   0.307   0.222   0.164
+lmmse_sample_true            0.804   0.549   0.392   0.245   0.170   0.127
+factor relative error (columns = B):
+lmmse_joint_plugin         R_f   0.145   0.130   0.088   0.049   0.038   0.026
+lmmse_joint_plugin         R_t   0.119   0.112   0.065   0.043   0.033   0.023
+lmmse_joint_plugin         R_r   0.151   0.086   0.065   0.044   0.036   0.024
+lmmse_joint_plugin_true    R_f   0.142   0.127   0.078   0.041   0.028   0.021
+lmmse_joint_plugin_true    R_t   0.120   0.107   0.063   0.035   0.028   0.020
+lmmse_joint_plugin_true    R_r   0.112   0.062   0.043   0.025   0.023   0.017
+lmmse_sample_ls            R_f   0.497   0.361   0.260   0.167   0.103   0.072
+lmmse_sample_ls            R_t   0.220   0.168   0.143   0.068   0.055   0.040
+lmmse_sample_ls            R_r   0.262   0.160   0.113   0.072   0.061   0.056
+lmmse_sample_true          R_f   0.455   0.326   0.233   0.149   0.089   0.062
+lmmse_sample_true          R_t   0.203   0.179   0.126   0.063   0.055   0.039
+lmmse_sample_true          R_r   0.273   0.161   0.109   0.066   0.053   0.049
+
+--- SNR 10 dB, rho 0.7: NMSE (dB), B = [5, 10, 20, 50, 100, 200]
+lmmse_joint_plugin          -16.58  -16.68  -16.76  -16.78  -16.79  -16.79
+lmmse_joint_plugin_true     -16.52  -16.67  -16.76  -16.79  -16.79  -16.79
+lmmse_sample_ls              -5.13   -9.41  -13.33  -16.07  -16.56  -16.71
+lmmse_sample_true            -5.35  -10.03  -15.07  -16.52  -16.70  -16.76
+lmmse_joint_plugin_L16      -16.33  -16.53  -16.68  -16.74  -16.76  -16.78
+lmmse_joint_oracle          -16.80  -16.80  -16.80  -16.80  -16.80  -16.80
+lmmse_freq                  -16.37  -16.37  -16.37  -16.37  -16.37  -16.37
+covariance relative error:
+lmmse_joint_plugin           0.251   0.200   0.123   0.070   0.050   0.036
+lmmse_joint_plugin_true      0.262   0.203   0.122   0.070   0.050   0.036
+lmmse_sample_ls              0.808   0.557   0.403   0.251   0.175   0.130
+lmmse_sample_true            0.804   0.549   0.392   0.245   0.170   0.127
+factor relative error (columns = B):
+lmmse_joint_plugin         R_f   0.138   0.128   0.080   0.042   0.030   0.021
+lmmse_joint_plugin         R_t   0.113   0.097   0.064   0.033   0.027   0.019
+lmmse_joint_plugin         R_r   0.111   0.060   0.045   0.026   0.023   0.017
+lmmse_joint_plugin_true    R_f   0.142   0.127   0.078   0.041   0.028   0.021
+lmmse_joint_plugin_true    R_t   0.120   0.107   0.063   0.035   0.028   0.020
+lmmse_joint_plugin_true    R_r   0.112   0.062   0.043   0.025   0.023   0.017
+lmmse_sample_ls            R_f   0.458   0.334   0.237   0.151   0.090   0.062
+lmmse_sample_ls            R_t   0.200   0.172   0.130   0.063   0.054   0.039
+lmmse_sample_ls            R_r   0.271   0.159   0.108   0.066   0.054   0.050
+lmmse_sample_true          R_f   0.455   0.326   0.233   0.149   0.089   0.062
+lmmse_sample_true          R_t   0.203   0.179   0.126   0.063   0.055   0.039
+lmmse_sample_true          R_r   0.273   0.161   0.109   0.066   0.053   0.049
+
+--- SNR 0 dB, rho 0.9: NMSE (dB), B = [5, 10, 20, 50, 100, 200]
+lmmse_joint_plugin           -9.48   -9.66   -9.85   -9.98  -10.09  -10.12
+lmmse_joint_plugin_true      -9.91  -10.03  -10.08  -10.12  -10.13  -10.14
+lmmse_sample_ls              -4.84   -6.66   -7.86   -9.00   -9.43   -9.72
+lmmse_sample_true            -6.72   -8.71   -9.54   -9.94  -10.04  -10.10
+lmmse_joint_plugin_L16       -9.00   -9.35   -9.64   -9.86  -10.00  -10.07
+lmmse_joint_oracle          -10.14  -10.14  -10.14  -10.14  -10.14  -10.14
+lmmse_freq                   -7.91   -7.91   -7.91   -7.91   -7.91   -7.91
+covariance relative error:
+lmmse_joint_plugin           0.226   0.188   0.125   0.078   0.060   0.044
+lmmse_joint_plugin_true      0.225   0.167   0.109   0.058   0.040   0.030
+lmmse_sample_ls              0.692   0.494   0.372   0.239   0.167   0.123
+lmmse_sample_true            0.598   0.407   0.295   0.184   0.120   0.089
+factor relative error (columns = B):
+lmmse_joint_plugin         R_f   0.178   0.145   0.104   0.052   0.041   0.032
+lmmse_joint_plugin         R_t   0.092   0.072   0.048   0.027   0.023   0.017
+lmmse_joint_plugin         R_r   0.107   0.063   0.040   0.035   0.029   0.021
+lmmse_joint_plugin_true    R_f   0.177   0.138   0.094   0.047   0.032   0.024
+lmmse_joint_plugin_true    R_t   0.067   0.060   0.034   0.019   0.015   0.011
+lmmse_joint_plugin_true    R_r   0.058   0.030   0.020   0.014   0.013   0.009
+lmmse_sample_ls            R_f   0.513   0.369   0.267   0.170   0.106   0.075
+lmmse_sample_ls            R_t   0.134   0.092   0.083   0.039   0.032   0.023
+lmmse_sample_ls            R_r   0.139   0.087   0.062   0.041   0.037   0.033
+lmmse_sample_true          R_f   0.479   0.337   0.246   0.155   0.094   0.067
+lmmse_sample_true          R_t   0.101   0.093   0.066   0.033   0.030   0.021
+lmmse_sample_true          R_r   0.134   0.083   0.055   0.035   0.029   0.027
+
+median learning time (ms) at B = 200 {'lmmse_joint_plugin': 2.43, 'lmmse_joint_plugin_true': 5.9, 'lmmse_sample_ls': 2.43, 'lmmse_sample_true': 4.59}
+
+=============== python experiments/exp_mismatch.py
+
+--- rho_mag, SNR 0 dB: NMSE (dB), x = [0.0, 0.3, 0.5, 0.7, 0.9, 0.95]
+ls_interp                -1.51   -1.52   -1.53   -1.53   -1.54   -1.54
+lmmse_freq               -7.87   -7.88   -7.89   -7.90   -7.91   -7.91
+lmmse_joint_oracle       -7.87   -8.02   -8.31   -8.87  -10.14  -10.87
+lmmse_fixed              -5.99   -7.16   -7.99   -8.84   -9.69   -9.90
+lmmse_joint_plugin       -7.85   -8.00   -8.29   -8.84  -10.03  -10.64
+
+--- rho_mag, SNR 10 dB: NMSE (dB), x = [0.0, 0.3, 0.5, 0.7, 0.9, 0.95]
+ls_interp               -11.37  -11.38  -11.39  -11.40  -11.40  -11.40
+lmmse_freq              -16.34  -16.36  -16.37  -16.37  -16.38  -16.38
+lmmse_joint_oracle      -16.34  -16.40  -16.52  -16.80  -17.72  -18.36
+lmmse_fixed             -14.57  -15.60  -16.24  -16.79  -17.20  -17.28
+lmmse_joint_plugin      -16.34  -16.40  -16.51  -16.79  -17.70  -18.34
+
+--- rho_phase, SNR 0 dB: NMSE (dB), x = [0, 45, 90, 135, 180]
+ls_interp                -1.53   -1.49   -1.50   -1.49   -1.45
+lmmse_freq               -7.90   -7.86   -7.86   -7.85   -7.81
+lmmse_joint_oracle       -8.87   -8.82   -8.83   -8.80   -8.74
+lmmse_fixed              -8.84   -7.87   -5.89   -4.19   -3.57
+lmmse_joint_plugin       -8.84   -8.79   -8.79   -8.78   -8.72
+
+--- rho_phase, SNR 10 dB: NMSE (dB), x = [0, 45, 90, 135, 180]
+ls_interp               -11.40  -11.35  -11.36  -11.35  -11.31
+lmmse_freq              -16.37  -16.33  -16.33  -16.33  -16.28
+lmmse_joint_oracle      -16.80  -16.75  -16.77  -16.76  -16.71
+lmmse_fixed             -16.79  -16.16  -14.52  -12.84  -12.16
+lmmse_joint_plugin      -16.79  -16.74  -16.75  -16.74  -16.70
+
+--- tau, SNR 0 dB: NMSE (dB), x = [25, 50, 100, 200, 400]
+ls_interp                -1.57   -1.53   -1.50   -1.48   -1.46
+lmmse_freq               -9.50   -7.90   -7.24   -7.07   -7.03
+lmmse_joint_oracle      -10.32   -8.87   -8.27   -8.10   -8.05
+lmmse_fixed              -9.62   -8.84   -7.91   -7.31   -7.00
+lmmse_joint_plugin      -10.26   -8.84   -8.25   -8.08   -8.03
+
+--- tau, SNR 10 dB: NMSE (dB), x = [25, 50, 100, 200, 400]
+ls_interp               -11.54  -11.40  -11.19  -11.04  -10.96
+lmmse_freq              -17.47  -16.37  -16.20  -16.16  -16.15
+lmmse_joint_oracle      -18.00  -16.80  -16.50  -16.43  -16.41
+lmmse_fixed             -17.22  -16.79  -16.14  -15.68  -15.43
+lmmse_joint_plugin      -17.99  -16.79  -16.49  -16.42  -16.40
+
+--- taps, SNR 0 dB: NMSE (dB), x = [4, 8, 12, 16]
+ls_interp                -1.53   -1.54   -1.52   -1.48
+lmmse_freq               -7.90   -7.54   -7.51   -7.48
+lmmse_joint_oracle       -8.87   -8.48   -8.44   -8.40
+lmmse_fixed              -8.84   -8.34   -8.29   -8.26
+lmmse_joint_plugin       -8.79   -8.38   -8.32   -8.30
+
+--- taps, SNR 10 dB: NMSE (dB), x = [4, 8, 12, 16]
+ls_interp               -11.40  -11.29  -11.26  -11.22
+lmmse_freq              -16.37  -15.05  -15.00  -14.95
+lmmse_joint_oracle      -16.80  -15.65  -15.60  -15.56
+lmmse_fixed             -16.79  -14.13  -14.09  -14.06
+lmmse_joint_plugin      -16.75  -15.61  -15.55  -15.51
+
+=============== python verify.py
+SNR | oracle sim / theory (dB) | max |sim/exact-1| over learned | learned >= oracle
+  0 |   -8.87 /   -8.81        |  1.47%                       | True
+  5 |  -12.59 /  -12.54        |  1.30%                       | True
+ 10 |  -16.80 /  -16.75        |  1.05%                       | True
+ 15 |  -21.37 /  -21.33        |  0.97%                       | True
+ 20 |  -26.18 /  -26.14        |  1.05%                       | True
+ 25 |  -31.11 /  -31.06        |  1.07%                       | True
+ 30 |  -36.08 /  -36.03        |  1.08%                       | True
+ALL CHECKS PASSED
+
+=============== python crosscheck.py
+Member 1 | tap powers from pilots             max abs difference 0.0e+00
+Member 1 | tap powers from true channels      max abs difference 2.2e-16
+Member 1 | sample covariance, true channels   max abs difference 4.5e-16
+Member 1 | R_f from tap powers                max abs difference 0.0e+00
+Member 1 | saved Experiment 1 (4 x 7 values)  max relative difference 1.4e-14
+Member 1 | saved learning curve (3 x 6)       max relative difference 3.3e-16
+Member 2 | SNR  10 dB, rho 0.7: ours [-16.64 -16.63 -16.63 -16.24]  handover (-16.64, -16.63, -16.63, -16.24)  match=True
+Member 2 | SNR   0 dB, rho 0.7: ours [-8.87 -8.84 -8.49 -7.9 ]  handover (-8.87, -8.84, -8.49, -7.9)  match=True
+Member 2 | SNR   0 dB, rho 0.9: ours [-10.14 -10.01  -8.95  -7.91]  handover (-10.14, -10.01, -8.95, -7.91)  match=True
+Member 2 | SNR  -5 dB, rho 0.9: ours [-6.99 -6.66 -5.29 -4.64]  handover (-6.99, -6.66, -5.29, -4.64)  match=True
+CROSS-CHECK PASSED
+
+EVERYTHING PASSED
